@@ -42,8 +42,8 @@ namespace GameMain
             Name = columnStrings[3];
             AssetName = columnStrings[4];
             UIGroupName = columnStrings[5];
-            AllowMultiInstance = bool.Parse(columnStrings[6]);
-            PauseCoveredUIForm = bool.Parse(columnStrings[7]);
+            AllowMultiInstance = (columnStrings[6] == "1" || columnStrings[6].Equals("true", System.StringComparison.OrdinalIgnoreCase));
+            PauseCoveredUIForm = (columnStrings[7] == "1" || columnStrings[7].Equals("true", System.StringComparison.OrdinalIgnoreCase));
             return true;
         }
 
@@ -59,5 +59,17 @@ namespace GameMain
             PauseCoveredUIForm = reader.ReadBoolean();
             return true;
         }
+    }
+
+    /// <summary>
+    /// UIForm 枚举（由数据表行自动生成，请勿手动修改）。
+    /// </summary>
+    public enum UIFormEnum : int
+    {
+        Unknown = 0,
+
+        /// <summary>主界面</summary>
+        主界面 = 100,
+
     }
 }

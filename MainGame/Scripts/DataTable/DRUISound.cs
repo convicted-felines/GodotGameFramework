@@ -55,4 +55,19 @@ namespace GameMain
             return true;
         }
     }
+
+    /// <summary>
+    /// UISound 枚举（由数据表行自动生成，请勿手动修改）。
+    /// </summary>
+    public enum UISoundEnum : int
+    {
+        Unknown = 0,
+
+        /// <summary>选择音效</summary>
+        select = 10000,
+
+        /// <summary>点击音效</summary>
+        click = 10001,
+
+    }
 }

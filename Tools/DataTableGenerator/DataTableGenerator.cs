@@ -161,6 +161,7 @@ namespace DataTableGenerator
 
             foreach (Sheet sheet in sheets)
             {
+                // 导出阶段不过滤：所有工作表（含 _ 前缀）都导出为 txt
                 string sheetName = sheet.Name?.Value ?? "Sheet";
                 string outputFileName = duplicateSheetNames != null && duplicateSheetNames.Contains(sheetName)
                     ? $"{sheetName}_{fileNameWithoutExt}.txt"
@@ -227,7 +228,7 @@ namespace DataTableGenerator
         // ── 2. TSV → .bytes ─────────────────────────────────────────────────────
 
         /// <summary>
-        /// 读取数据表名称列表（对应 ProcedurePreload.DataTableNames）。
+        /// 读取数据表名称列表（供 --names-file 显式指定；默认可用 CollectDataTableNames 全量扫描替代）。
         /// </summary>
         public static string[] LoadDataTableNames(string? namesFile = null)
         {
@@ -241,6 +242,133 @@ namespace DataTableGenerator
                 .Select(line => line.Trim())
                 .Where(line => !string.IsNullOrEmpty(line) && !line.StartsWith("#", StringComparison.Ordinal))
                 .ToArray();
+        }
+
+        /// <summary>
+        /// 收集数据表名称。规则：
+        ///   1. 只有在 Excel 中存在同名工作表、且不以 _ 开头的表才生成（_ 前缀约定为「跳过」）；
+        ///   2. 孤立的 .txt（Excel 中不存在同名工作表）不生成、不进加载清单。
+        /// 按名称排序以保证输出稳定。
+        /// </summary>
+        public static List<string> CollectDataTableNames(string? textDir = null, string? excelDir = null)
+        {
+            textDir ??= ResolvePath(DataTableTextPath);
+            if (!Directory.Exists(textDir))
+            {
+                return new List<string>();
+            }
+
+            var excelSheetNames = new HashSet<string>(CollectExcelSheetNames(excelDir), StringComparer.Ordinal);
+            if (excelSheetNames.Count == 0 && Directory.GetFiles(textDir, "*.txt").Length > 0)
+            {
+                Console.WriteLine("  Warning: no excel sheets found, all txt files will be treated as orphan and skipped.");
+            }
+
+            var result = new List<string>();
+            foreach (string txtFile in Directory.GetFiles(textDir, "*.txt"))
+            {
+                string name = Path.GetFileNameWithoutExtension(txtFile);
+                if (string.IsNullOrEmpty(name))
+                {
+                    continue;
+                }
+
+                if (!excelSheetNames.Contains(name))
+                {
+                    Console.WriteLine($"  Skip table '{name}' (orphan txt, no matching excel sheet).");
+                    continue;
+                }
+
+                if (name.StartsWith("_", StringComparison.Ordinal))
+                {
+                    Console.WriteLine($"  Skip table '{name}' (excel sheet starts with '_').");
+                    continue;
+                }
+
+                result.Add(name);
+            }
+
+            result.Sort(StringComparer.Ordinal);
+            return result;
+        }
+
+        /// <summary>
+        /// 收集 Excel 目录下所有工作簿的工作表名称（不过滤 _ 前缀）。
+        /// Excel 目录不存在或读取失败时返回空集合（此时所有 txt 均会被视为孤立表而跳过）。
+        /// </summary>
+        public static List<string> CollectExcelSheetNames(string? excelDir = null)
+        {
+            excelDir ??= ResolvePath(DataTableExcelPath);
+            var sheetNames = new List<string>();
+            if (!Directory.Exists(excelDir))
+            {
+                return sheetNames;
+            }
+
+            string[] excelFiles = Directory.GetFiles(excelDir)
+                .Where(f =>
+                {
+                    string name = Path.GetFileName(f);
+                    if (name.StartsWith("~$", StringComparison.Ordinal))
+                    {
+                        return false;
+                    }
+
+                    return f.EndsWith(".xlsx", StringComparison.OrdinalIgnoreCase) ||
+                           f.EndsWith(".xlsm", StringComparison.OrdinalIgnoreCase);
+                })
+                .ToArray();
+
+            foreach (string excelFile in excelFiles)
+            {
+                try
+                {
+                    sheetNames.AddRange(GetSheetNamesFromExcel(excelFile));
+                }
+                catch (Exception ex)
+                {
+                    Console.Error.WriteLine(FormatExcelOpenError(excelFile, ex));
+                }
+            }
+
+            return sheetNames;
+        }
+
+        /// <summary>
+        /// 生成 DataTableNames.cs（运行时预加载表名清单）。对应 Unity 侧的 WriteDataTableNamesFile。
+        /// </summary>
+        public static void WriteDataTableNamesFile(IReadOnlyCollection<string> dataTableNames, string? codeDir = null)
+        {
+            codeDir ??= ResolvePath(DataTableCodePath);
+            Directory.CreateDirectory(codeDir);
+
+            var sb = new StringBuilder();
+            sb.AppendLine("//------------------------------------------------------------");
+            sb.AppendLine("// 此文件由 DataTableGenerator 自动生成，请勿手改。");
+            sb.AppendLine("// 表名规则：Excel 中存在同名工作表且以 _ 开头的不生成；孤立的 txt（无同名工作表）也不生成。");
+            sb.AppendLine("//------------------------------------------------------------");
+            sb.AppendLine();
+            sb.AppendLine($"namespace {CodeNamespace}");
+            sb.AppendLine("{");
+            sb.AppendLine("    /// <summary>");
+            sb.AppendLine("    /// 数据表名称清单（自动生成）。运行时可据此全量预加载数据表。");
+            sb.AppendLine("    /// </summary>");
+            sb.AppendLine("    public static class DataTableNames");
+            sb.AppendLine("    {");
+            sb.AppendLine("        public static readonly string[] Items = new string[]");
+            sb.AppendLine("        {");
+            foreach (string name in dataTableNames)
+            {
+                sb.AppendLine($"            \"{name}\",");
+            }
+
+            sb.AppendLine("        };");
+            sb.AppendLine("    }");
+            sb.AppendLine("}");
+
+            string fullPath = Path.Combine(codeDir, "DataTableNames.cs");
+            File.WriteAllText(fullPath, sb.ToString(), new UTF8Encoding(false));
+            Console.WriteLine($"  DataTableNames.cs -> {fullPath} ({dataTableNames.Count} table(s))");
         }
 
         /// <summary>
@@ -287,9 +415,9 @@ namespace DataTableGenerator
             bytesDir ??= ResolvePath(DataTableBytesPath);
             Directory.CreateDirectory(bytesDir);
 
-            foreach (string txtFile in Directory.GetFiles(textDir, "*.txt"))
+            foreach (string tableName in CollectDataTableNames(textDir))
             {
-                GenerateDataFile(txtFile, bytesDir);
+                GenerateDataFile(Path.Combine(textDir, tableName + ".txt"), bytesDir);
             }
         }
 
@@ -336,9 +464,9 @@ namespace DataTableGenerator
             codeDir ??= ResolvePath(DataTableCodePath);
             Directory.CreateDirectory(codeDir);
 
-            foreach (string txtFile in Directory.GetFiles(textDir, "*.txt"))
+            foreach (string tableName in CollectDataTableNames(textDir))
             {
-                GenerateCodeFile(txtFile, codeDir);
+                GenerateCodeFile(Path.Combine(textDir, tableName + ".txt"), codeDir);
             }
         }
 
@@ -366,7 +494,7 @@ namespace DataTableGenerator
             processor.SetCodeTemplate(template);
             processor.SetCodeGenerator(FillCodeContent);
 
-            if (!processor.GenerateCodeFile(outputFile))
+            if (!processor.GenerateCodeFile(outputFile, tableName))
             {
                 Console.Error.WriteLine($"    GenerateCodeFile failed for '{tableName}'.");
             }
@@ -420,12 +548,15 @@ namespace {CodeNamespace}
             return true;
         }}
     }}
+
+//@ENUM@
 }}
 ";
         }
 
         private static void FillCodeContent(DataTableProcessor processor, StringBuilder code, object? userData)
         {
+            string tableName = userData as string ?? string.Empty;
             var properties = new StringBuilder();
             var propertyArrays = new StringBuilder();
             var parseString = new StringBuilder();
@@ -545,7 +676,87 @@ namespace {CodeNamespace}
             code.Replace("//@PROPERTY_ARRAY@", propertyArrays.ToString().TrimEnd());
             code.Replace("//@PARSE_STRING@", parseString.ToString().TrimEnd());
             code.Replace("//@PARSE_BINARY@", parseBinary.ToString().TrimEnd());
+            code.Replace("//@ENUM@", GenerateDataTableEnum(processor, tableName));
         }
+
+        /// <summary>
+        /// 由数据行自动生成 XxxEnum 枚举（对应 Unity 侧的 GenerateDataTableEnum）。
+        /// 规则：Id 列作为枚举值，名为 "Name" 的列作为枚举成员名，
+        /// 第一个注释列（第 0 列除外，通常为"策划备注"）作为成员注释。
+        /// 表中没有 Name 列时不生成枚举。
+        /// </summary>
+        private static string GenerateDataTableEnum(DataTableProcessor processor, string tableName)
+        {
+            int idColumn = -1;
+            int nameColumn = -1;
+            int commentColumn = -1;
+            for (int col = 0; col < processor.RawColumnCount; col++)
+            {
+                if (idColumn < 0 && processor.IsIdColumn(col))
+                {
+                    idColumn = col;
+                }
+
+                if (nameColumn < 0 && processor.GetName(col) == "Name")
+                {
+                    nameColumn = col;
+                }
+
+                if (commentColumn < 0 && col > 0 && processor.IsCommentColumn(col))
+                {
+                    commentColumn = col;
+                }
+            }
+
+            if (idColumn < 0 || nameColumn < 0)
+            {
+                return string.Empty;
+            }
+
+            var sb = new StringBuilder();
+            sb.AppendLine("    /// <summary>");
+            sb.AppendLine($"    /// {tableName} 枚举（由数据表行自动生成，请勿手动修改）。");
+            sb.AppendLine("    /// </summary>");
+            sb.AppendLine($"    public enum {tableName}Enum : int");
+            sb.AppendLine("    {");
+            sb.AppendLine("        Unknown = 0,");
+            sb.AppendLine();
+
+            var memberNames = new HashSet<string>(StringComparer.Ordinal);
+            for (int row = 0; row < processor.RawRowCount; row++)
+            {
+                string id = processor.GetValue(row, idColumn);
+                string name = processor.GetValue(row, nameColumn).Trim();
+                string comment = commentColumn >= 0 ? processor.GetValue(row, commentColumn).Trim() : string.Empty;
+
+                // 成员名必须是合法标识符（支持中文），否则跳过该行
+                if (string.IsNullOrEmpty(name) || !s_EnumMemberNameRegex.IsMatch(name))
+                {
+                    Console.WriteLine($"    [enum] skip row {row} of '{tableName}': name '{name}' is not a valid identifier.");
+                    continue;
+                }
+
+                if (!memberNames.Add(name))
+                {
+                    Console.WriteLine($"    [enum] skip row {row} of '{tableName}': duplicate member name '{name}'.");
+                    continue;
+                }
+
+                if (!string.IsNullOrEmpty(comment))
+                {
+                    sb.AppendLine($"        /// <summary>{comment}</summary>");
+                }
+
+                sb.AppendLine($"        {name} = {id},");
+                sb.AppendLine();
+            }
+
+            sb.AppendLine("    }");
+            return sb.ToString().TrimEnd();
+        }
+
+        private static readonly System.Text.RegularExpressions.Regex s_EnumMemberNameRegex =
+            new System.Text.RegularExpressions.Regex(@"^[\p{L}_][\p{L}\p{N}_]*$", System.Text.RegularExpressions.RegexOptions.Compiled);
 
         private static string GetParseStringExpression(string keyword, int colIndex)
         {
@@ -559,7 +770,7 @@ namespace {CodeNamespace}
                 "ulong" => $"ulong.Parse(columnStrings[{colIndex}])",
                 "byte" => $"byte.Parse(columnStrings[{colIndex}])",
                 "sbyte" => $"sbyte.Parse(columnStrings[{colIndex}])",
-                "bool" => $"bool.Parse(columnStrings[{colIndex}])",
+                "bool" => $"(columnStrings[{colIndex}] == \"1\" || columnStrings[{colIndex}].Equals(\"true\", System.StringComparison.OrdinalIgnoreCase))",
                 "float" => $"float.Parse(columnStrings[{colIndex}])",
                 "double" => $"double.Parse(columnStrings[{colIndex}])",
                 "string" => $"columnStrings[{colIndex}]",

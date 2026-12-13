@@ -1,6 +1,6 @@
 [gd_scene format=3 uid="uid://ds73k2es8joda"]
 
-[ext_resource type="Script" uid="uid://d2216t1dcrdlx" path="res://GameMain/Scripts/Base/GameEntry.cs" id="1_game_entry"]
+[ext_resource type="Script" uid="uid://d2216t1dcrdlx" path="res://MainGame/Scripts/Base/GameEntry.cs" id="1_game_entry"]
 [ext_resource type="Script" uid="uid://djxwx0g31xj65" path="res://GodotGameFramework/Base/BaseComponent.cs" id="2_base"]
 [ext_resource type="Script" uid="uid://bj5gh0v6a3a" path="res://GodotGameFramework/ReferencePool/ReferencePoolComponent.cs" id="3_ref_pool"]
 [ext_resource type="Script" uid="uid://chm6no63qcsmc" path="res://GodotGameFramework/ObjectPool/ObjectPoolComponent.cs" id="4_obj_pool"]

@@ -6,27 +6,80 @@ namespace GodotGameFramework.Editor
 {
     /// <summary>
     /// 配置表编辑器菜单，对应 Unity 的 DataTables/A 与 DataTables/B。
-    /// 入口：编辑器顶部菜单「项目」→「工具」→「DataTables/...」
+    /// 入口：编辑器顶部菜单栏「工具」→「DataTables」（与「场景/项目/调试」同级）。
+    /// 注意：C# 插件代码改动后需要重新构建并重启编辑器才会生效。
     /// </summary>
     [Tool]
     public partial class DataTableToolsPlugin : EditorPlugin
     {
-        private const string MenuExportExcel = "DataTables/A.Excel导出数据表文本";
-        private const string MenuGenerate = "DataTables/B.生成数据表代码和byte文件";
-        private const string MenuAll = "DataTables/一键导出并生成";
+        private const string SubmenuName = "DataTablesMenu";
+
+        private const int IdExportExcel = 0;
+        private const int IdGenerate = 1;
+        private const int IdAll = 2;
+
+        private PopupMenu _submenu;
 
         public override void _EnterTree()
         {
-            AddToolMenuItem(MenuExportExcel, Callable.From(ExportExcelToText));
-            AddToolMenuItem(MenuGenerate, Callable.From(GenerateDataTables));
-            AddToolMenuItem(MenuAll, Callable.From(ExportAndGenerateAll));
+            _submenu = new PopupMenu { Name = SubmenuName };
+            _submenu.AddItem("A.Excel导出数据表文本", IdExportExcel);
+            _submenu.AddItem("B.生成数据表代码和byte文件", IdGenerate);
+            _submenu.AddItem("一键导出并生成", IdAll);
+            _submenu.IdPressed += OnMenuIdPressed;
+
+            PopupMenu toolsMenu = EditorToolsMenu.GetOrCreate();
+            if (toolsMenu == null)
+            {
+                _submenu.QueueFree();
+                _submenu = null;
+                return;
+            }
+
+            toolsMenu.AddChild(_submenu);
+            toolsMenu.AddSubmenuItem("DataTables", SubmenuName);
+            GD.Print("[DataTableTools] 菜单已注册：工具 → DataTables");
         }
 
         public override void _ExitTree()
         {
-            RemoveToolMenuItem(MenuExportExcel);
-            RemoveToolMenuItem(MenuGenerate);
-            RemoveToolMenuItem(MenuAll);
+            PopupMenu toolsMenu = EditorToolsMenu.GetExisting();
+            if (toolsMenu != null)
+            {
+                for (int i = toolsMenu.GetItemCount() - 1; i >= 0; i--)
+                {
+                    if (toolsMenu.GetItemSubmenu(i) == SubmenuName)
+                    {
+                        toolsMenu.RemoveItem(i);
+                    }
+                }
+            }
+
+            if (_submenu != null && IsInstanceValid(_submenu))
+            {
+                _submenu.IdPressed -= OnMenuIdPressed;
+                _submenu.GetParent()?.RemoveChild(_submenu);
+                _submenu.QueueFree();
+            }
+            _submenu = null;
+
+            EditorToolsMenu.ReleaseIfEmpty();
+        }
+
+        private void OnMenuIdPressed(long id)
+        {
+            switch (id)
+            {
+                case IdExportExcel:
+                    ExportExcelToText();
+                    break;
+                case IdGenerate:
+                    GenerateDataTables();
+                    break;
+                case IdAll:
+                    ExportAndGenerateAll();
+                    break;
+            }
         }
 
         private void ExportExcelToText()
@@ -53,7 +106,7 @@ namespace GodotGameFramework.Editor
 
             if (success)
             {
-                GetEditorInterface().GetResourceFilesystem().Scan();
+                EditorInterface.Singleton.GetResourceFilesystem().Scan();
                 GD.Print($"[DataTableTools] {doneMessage}");
             }
             else

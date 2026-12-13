@@ -45,4 +45,19 @@ namespace GameMain
             return true;
         }
     }
+
+    /// <summary>
+    /// Scene 枚举（由数据表行自动生成，请勿手动修改）。
+    /// </summary>
+    public enum SceneEnum : int
+    {
+        Unknown = 0,
+
+        /// <summary>游戏入口场景</summary>
+        入口场景 = 1,
+
+        /// <summary>菜单场景</summary>
+        菜单场景 = 2,
+
+    }
 }

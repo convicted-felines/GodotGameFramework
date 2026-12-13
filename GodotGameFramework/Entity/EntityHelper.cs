@@ -67,6 +67,10 @@ namespace GodotGameFramework
                 EntityRoot.AddChild(instanceNode);
             }
 
+            // 记录实体实例根节点，使 EntityLogic.Visible 能正确控制整棵实体子树的显隐
+            // （否则当 EntityLogic 挂在子节点上时，隐藏只会作用于该子节点）。
+            entityLogic.SetEntityNode(instanceNode);
+
             return entityLogic;
         }
 

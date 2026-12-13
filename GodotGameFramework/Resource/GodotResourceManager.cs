@@ -29,7 +29,7 @@ namespace GodotGameFramework
     ///   - 二进制资源（LoadBinary）直接使用 FileAccess 同步或 Task 异步读取。
     ///   - 资源组（ResourceGroup）在 Godot 中退化为纯元数据跟踪，不参与加载决策。
     /// </summary>
-    public sealed class GodotResourceManager : IResourceManager
+    public sealed class GodotResourceManager : GameFrameworkModule, IResourceManager
     {
         // ── 内部任务记录 ────────────────────────────────────────────────────────
 
@@ -470,17 +470,24 @@ namespace GodotGameFramework
                     byte[] bytes = GodotResourceHelper.ReadAllBytes(path);
                     if (bytes == null)
                     {
-                        loadBinaryCallbacks.LoadBinaryFailureCallback?.Invoke(
-                            binaryAssetName, LoadResourceStatus.NotExist,
-                            $"File not found: {path}", userData);
+                        string notExistMessage = $"File not found: {path}";
+                        // 回调发生在线程池线程，调度到主线程后再通知框架
+                        MainThreadUtility.RunOnMainThread(() =>
+                            loadBinaryCallbacks.LoadBinaryFailureCallback?.Invoke(
+                                binaryAssetName, LoadResourceStatus.NotExist,
+                                notExistMessage, userData));
                         return;
                     }
-                    loadBinaryCallbacks.LoadBinarySuccessCallback(binaryAssetName, bytes, 0f, userData);
+
+                    MainThreadUtility.RunOnMainThread(() =>
+                        loadBinaryCallbacks.LoadBinarySuccessCallback(binaryAssetName, bytes, 0f, userData));
                 }
                 catch (Exception ex)
                 {
-                    loadBinaryCallbacks.LoadBinaryFailureCallback?.Invoke(
-                        binaryAssetName, LoadResourceStatus.AssetError, ex.Message, userData);
+                    string errorMessage = ex.Message;
+                    MainThreadUtility.RunOnMainThread(() =>
+                        loadBinaryCallbacks.LoadBinaryFailureCallback?.Invoke(
+                            binaryAssetName, LoadResourceStatus.AssetError, errorMessage, userData));
                 }
             });
         }
@@ -590,7 +597,26 @@ namespace GodotGameFramework
             return new GodotResourceGroupCollection(groups);
         }
 
-        // ── 每帧驱动（由 ResourceComponent._Process 调用） ─────────────────────
+        // ── GameFrameworkModule（由 ResourceComponent._Ready 注册到 GameFrameworkEntry） ──
+        // 注意：GameFrameworkModule 的成员为 internal，跨程序集重写依赖
+        // GameFramework 程序集的 InternalsVisibleTo("Framework")（见 Properties/AssemblyInfo.cs）。
+
+        internal override void Update(float elapseSeconds, float realElapseSeconds)
+        {
+            Update(elapseSeconds);
+        }
+
+        internal override void Shutdown()
+        {
+            m_WaitingAssetTasks.Clear();
+            m_WorkingAssetTasks.Clear();
+            m_WorkingSceneTasks.Clear();
+            m_ResourceCache.Clear();
+            m_Agents.Clear();
+            s_AdditiveScenes.Clear();
+        }
+
+        // ── 每帧驱动（由 GameFrameworkEntry.Update 经模块系统调用） ─────────────
 
         internal void Update(float elapseSeconds)
         {

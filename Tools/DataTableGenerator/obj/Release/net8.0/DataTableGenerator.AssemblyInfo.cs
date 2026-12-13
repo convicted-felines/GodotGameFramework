@@ -13,7 +13,7 @@ using System.Reflection;
 [assembly: System.Reflection.AssemblyCompanyAttribute("DataTableGenerator")]
 [assembly: System.Reflection.AssemblyConfigurationAttribute("Release")]
 [assembly: System.Reflection.AssemblyFileVersionAttribute("1.0.0.0")]
-[assembly: System.Reflection.AssemblyInformationalVersionAttribute("1.0.0+0d5e0c7267e82d48d12e72a865b5ac33a36f0fb6")]
+[assembly: System.Reflection.AssemblyInformationalVersionAttribute("1.0.0+80e6ff63b87ab3653703e389f1ecb502e146d7d7")]
 [assembly: System.Reflection.AssemblyProductAttribute("DataTableGenerator")]
 [assembly: System.Reflection.AssemblyTitleAttribute("DataTableGenerator")]
 [assembly: System.Reflection.AssemblyVersionAttribute("1.0.0.0")]

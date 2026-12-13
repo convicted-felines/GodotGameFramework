@@ -73,17 +73,28 @@ namespace GodotGameFramework
                     {
                         totalRead += read;
 
-                        // 通知字节块（框架用于写入磁盘）
-                        DownloadAgentHelperUpdateBytes?.Invoke(this,
-                            DownloadAgentHelperUpdateBytesEventArgs.Create(buffer, 0, read));
+                        // 缓冲区会被下一轮读取复用，必须拷贝后再延迟派发
+                        byte[] chunk = new byte[read];
+                        Array.Copy(buffer, chunk, read);
+                        int chunkLength = read;
 
-                        // 通知长度（框架用于统计下载速度）
-                        DownloadAgentHelperUpdateLength?.Invoke(this,
-                            DownloadAgentHelperUpdateLengthEventArgs.Create(read));
+                        // 回调发生在线程池线程，调度到主线程后再通知框架
+                        MainThreadUtility.RunOnMainThread(() =>
+                        {
+                            // 通知字节块（框架用于写入磁盘）
+                            DownloadAgentHelperUpdateBytes?.Invoke(this,
+                                DownloadAgentHelperUpdateBytesEventArgs.Create(chunk, 0, chunkLength));
+
+                            // 通知长度（框架用于统计下载速度）
+                            DownloadAgentHelperUpdateLength?.Invoke(this,
+                                DownloadAgentHelperUpdateLengthEventArgs.Create(chunkLength));
+                        });
                     }
 
-                    DownloadAgentHelperComplete?.Invoke(this,
-                        DownloadAgentHelperCompleteEventArgs.Create(totalRead));
+                    long totalLength = totalRead;
+                    MainThreadUtility.RunOnMainThread(() =>
+                        DownloadAgentHelperComplete?.Invoke(this,
+                            DownloadAgentHelperCompleteEventArgs.Create(totalLength)));
                 }
                 catch (OperationCanceledException)
                 {
@@ -91,8 +102,10 @@ namespace GodotGameFramework
                 }
                 catch (Exception ex)
                 {
-                    DownloadAgentHelperError?.Invoke(this,
-                        DownloadAgentHelperErrorEventArgs.Create(false, ex.Message));
+                    string errorMessage = ex.Message;
+                    MainThreadUtility.RunOnMainThread(() =>
+                        DownloadAgentHelperError?.Invoke(this,
+                            DownloadAgentHelperErrorEventArgs.Create(false, errorMessage)));
                 }
             }, token);
         }

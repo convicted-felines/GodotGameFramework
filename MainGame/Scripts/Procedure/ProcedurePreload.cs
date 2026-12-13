@@ -17,25 +17,11 @@ namespace GameMain
     /// </summary>
     public class ProcedurePreload : ProcedureBase
     {
-        /// <summary>
-        /// 启动时需要加载的数据表名称，需与 MainGame/DataTables/DataTableNames.txt 保持一致。
-        /// </summary>
-        public static readonly string[] DataTableNames =
-        {
-            "Scene",
-            "Entity",
-            "Music",
-            "Sound",
-            "UIForm",
-            "UISound",
-            "UITranslation",
-        };
-
         private bool m_PreloadDone = false;
 
         public override bool UseNativeDialog => true;
 
-        protected override void OnEnter(IFsm<IProcedureManager> procedureOwner)
+        protected internal override void OnEnter(IFsm<IProcedureManager> procedureOwner)
         {
             base.OnEnter(procedureOwner);
 
@@ -44,20 +30,25 @@ namespace GameMain
             m_PreloadDone = true;
         }
 
-        protected override void OnUpdate(IFsm<IProcedureManager> procedureOwner, float elapseSeconds, float realElapseSeconds)
+        protected internal override void OnUpdate(IFsm<IProcedureManager> procedureOwner, float elapseSeconds, float realElapseSeconds)
         {
             base.OnUpdate(procedureOwner, elapseSeconds, realElapseSeconds);
 
             if (m_PreloadDone)
             {
-                procedureOwner.SetData<VarInt32>("NextSceneId", ProcedureChangeScene.MenuSceneId);
+                // 预加载完成后进入菜单流程 + 菜单场景
+                DRScene menuScene = GameEntry.DataTable.GetDataRow<DRScene>((int)SceneEnum.菜单场景);
+                procedureOwner.SetData<VarInt32>(ProcedureChangeScene.NextProcedureIdKey, (int)ProcedureEnum.菜单流程);
+                procedureOwner.SetData<VarString>(ProcedureChangeScene.NextSceneNameKey, menuScene != null ? menuScene.AssetName : "Menu");
                 ChangeState<ProcedureChangeScene>(procedureOwner);
             }
         }
 
         private void PreloadResources()
         {
-            foreach (string dataTableName in DataTableNames)
+            // 预加载清单由 DataTableGenerator 自动生成（DataTableNames.Items），无需手工维护。
+            // 规则：仅 Excel 中存在同名工作表且不以 _ 开头的表才生成；孤立的 txt 不生成。
+            foreach (string dataTableName in DataTableNames.Items)
             {
                 LoadDataTable(dataTableName);
             }

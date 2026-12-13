@@ -68,7 +68,7 @@ namespace GameMain.Tests
                 return obj;
             }
 
-            protected override void Release(bool isShutdown)
+            protected internal override void Release(bool isShutdown)
             {
                 Log.Info($"[ObjectPoolTest] Release: {Name}");
             }

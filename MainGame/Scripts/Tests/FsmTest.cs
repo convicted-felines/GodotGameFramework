@@ -57,20 +57,20 @@ namespace GameMain.Tests
         {
             private float m_Timer;
 
-            protected override void OnEnter(IFsm<FsmTest> fsm)
+            protected internal override void OnEnter(IFsm<FsmTest> fsm)
             {
                 m_Timer = 0f;
                 Log.Info("[FsmTest] → Idle: 等待 0.5s 后切换到 Running");
             }
 
-            protected override void OnUpdate(IFsm<FsmTest> fsm, float elapseSeconds, float realElapseSeconds)
+            protected internal override void OnUpdate(IFsm<FsmTest> fsm, float elapseSeconds, float realElapseSeconds)
             {
                 m_Timer += realElapseSeconds;
                 if (m_Timer >= 0.5f)
                     ChangeState<StateRunning>(fsm);
             }
 
-            protected override void OnLeave(IFsm<FsmTest> fsm, bool isShutdown)
+            protected internal override void OnLeave(IFsm<FsmTest> fsm, bool isShutdown)
             {
                 Log.Info("[FsmTest] ← Idle");
             }
@@ -80,7 +80,7 @@ namespace GameMain.Tests
         {
             private int m_TickCount;
 
-            protected override void OnEnter(IFsm<FsmTest> fsm)
+            protected internal override void OnEnter(IFsm<FsmTest> fsm)
             {
                 m_TickCount = 0;
                 // 通过 FSM 数据槽在状态间传值
@@ -88,7 +88,7 @@ namespace GameMain.Tests
                 Log.Info("[FsmTest] → Running: 累计 3 帧后切换到 Done");
             }
 
-            protected override void OnUpdate(IFsm<FsmTest> fsm, float elapseSeconds, float realElapseSeconds)
+            protected internal override void OnUpdate(IFsm<FsmTest> fsm, float elapseSeconds, float realElapseSeconds)
             {
                 m_TickCount++;
                 fsm.SetData<VarInt32>("TickCount", m_TickCount);
@@ -97,7 +97,7 @@ namespace GameMain.Tests
                     ChangeState<StateDone>(fsm);
             }
 
-            protected override void OnLeave(IFsm<FsmTest> fsm, bool isShutdown)
+            protected internal override void OnLeave(IFsm<FsmTest> fsm, bool isShutdown)
             {
                 Log.Info($"[FsmTest] ← Running (共 tick {m_TickCount} 次)");
             }
@@ -105,7 +105,7 @@ namespace GameMain.Tests
 
         private class StateDone : FsmState<FsmTest>
         {
-            protected override void OnEnter(IFsm<FsmTest> fsm)
+            protected internal override void OnEnter(IFsm<FsmTest> fsm)
             {
                 int ticks = fsm.GetData<VarInt32>("TickCount");
                 Log.Info($"[FsmTest] → Done: 从数据槽读到 TickCount = {ticks}（期望 3）");

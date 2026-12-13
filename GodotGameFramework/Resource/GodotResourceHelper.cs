@@ -36,15 +36,21 @@ namespace GodotGameFramework
                     byte[] bytes = ReadAllBytes(fileUri);
                     if (bytes == null)
                     {
-                        loadBytesCallbacks.LoadBytesFailureCallback?.Invoke(
-                            fileUri, $"Cannot open file: {fileUri}", userData);
+                        // 回调发生在线程池线程，调度到主线程后再通知框架
+                        MainThreadUtility.RunOnMainThread(() =>
+                            loadBytesCallbacks.LoadBytesFailureCallback?.Invoke(
+                                fileUri, $"Cannot open file: {fileUri}", userData));
                         return;
                     }
-                    loadBytesCallbacks.LoadBytesSuccessCallback(fileUri, bytes, 0f, userData);
+
+                    MainThreadUtility.RunOnMainThread(() =>
+                        loadBytesCallbacks.LoadBytesSuccessCallback(fileUri, bytes, 0f, userData));
                 }
                 catch (System.Exception ex)
                 {
-                    loadBytesCallbacks.LoadBytesFailureCallback?.Invoke(fileUri, ex.Message, userData);
+                    string errorMessage = ex.Message;
+                    MainThreadUtility.RunOnMainThread(() =>
+                        loadBytesCallbacks.LoadBytesFailureCallback?.Invoke(fileUri, errorMessage, userData));
                 }
             });
         }

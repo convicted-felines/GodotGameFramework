@@ -48,7 +48,7 @@ namespace GameMain
             Name = columnStrings[3];
             AssetName = columnStrings[4];
             Priority = int.Parse(columnStrings[5]);
-            Loop = bool.Parse(columnStrings[6]);
+            Loop = (columnStrings[6] == "1" || columnStrings[6].Equals("true", System.StringComparison.OrdinalIgnoreCase));
             Volume = float.Parse(columnStrings[7]);
             SpatialBlend = float.Parse(columnStrings[8]);
             MaxDistance = float.Parse(columnStrings[9]);
@@ -69,5 +69,17 @@ namespace GameMain
             MaxDistance = reader.ReadSingle();
             return true;
         }
+    }
+
+    /// <summary>
+    /// Sound 枚举（由数据表行自动生成，请勿手动修改）。
+    /// </summary>
+    public enum SoundEnum : int
+    {
+        Unknown = 0,
+
+        /// <summary>获得金币</summary>
+        获得金币 = 1000,
+
     }
 }

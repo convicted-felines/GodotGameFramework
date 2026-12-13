@@ -45,4 +45,18 @@ namespace GameMain
             return true;
         }
     }
+
+    /// <summary>
+    /// Entity 枚举（由数据表行自动生成，请勿手动修改）。
+    /// </summary>
+    public enum EntityEnum : int
+    {
+        Unknown = 0,
+
+        /// <summary>战斗小猫</summary>
+        BattleCatty = 1000,
+
+        TestEntity = 1001,
+
+    }
 }

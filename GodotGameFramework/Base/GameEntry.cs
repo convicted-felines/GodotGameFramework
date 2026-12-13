@@ -67,10 +67,33 @@ namespace GodotGameFramework
                 case ShutdownType.None:
                     break;
                 case ShutdownType.Restart:
-                    // 由 BaseComponent 负责重启场景
-                    break;
+                    {
+                        // 清空静态组件引用后重新加载入口场景。
+                        // 组件 Node 随场景释放时会通过 _ExitTree 反注册，这里再整体清空兜底。
+                        s_GameFrameworkComponents.Clear();
+                        if (Engine.GetMainLoop() is SceneTree sceneTree)
+                        {
+                            string mainScene = (string)ProjectSettings.GetSetting("application/run/main_scene", string.Empty);
+                            if (!string.IsNullOrEmpty(mainScene))
+                            {
+                                sceneTree.ChangeSceneToFile(mainScene);
+                            }
+                            else
+                            {
+                                sceneTree.ReloadCurrentScene();
+                            }
+                        }
+                        break;
+                    }
                 case ShutdownType.Quit:
-                    break;
+                    {
+                        s_GameFrameworkComponents.Clear();
+                        if (Engine.GetMainLoop() is SceneTree sceneTree)
+                        {
+                            sceneTree.Quit();
+                        }
+                        break;
+                    }
             }
         }
 

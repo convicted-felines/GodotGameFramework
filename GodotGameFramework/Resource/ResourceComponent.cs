@@ -181,6 +181,11 @@ namespace GodotGameFramework
             // 由于 IResourceManager 的实现是 GodotResourceManager（非原版 ResourceManager），
             // 这里直接 new 并手动注册到框架模块系统。
             m_ResourceManager = new GodotResourceManager();
+
+            // 注册到框架模块系统：此后 GameFrameworkEntry.GetModule<IResourceManager>()
+            // 返回本实现（而非自动创建 Unity AssetBundle 版 ResourceManager），
+            // 每帧轮询与 Shutdown 也由 GameFrameworkEntry 统一驱动。
+            GameFrameworkEntry.RegisterModule(m_ResourceManager);
             Instance = m_ResourceManager;
 
             // 配置路径与模式
@@ -220,11 +225,8 @@ namespace GodotGameFramework
                 m_ResourceManager.InitResources(null);
         }
 
-        /// <summary>每帧驱动所有 Agent 的异步轮询。</summary>
-        public override void _Process(double delta)
-        {
-            m_ResourceManager?.Update((float)delta);
-        }
+        // 每帧轮询由 GameFrameworkEntry.Update 统一驱动（_Ready 中已 RegisterModule），
+        // 此处不再手动调用 m_ResourceManager.Update，避免一帧双更新。
 
         // ── 公开 API（透传 IResourceManager，方便直接引用 ResourceComponent 的场景） ──
 

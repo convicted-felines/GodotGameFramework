@@ -1,0 +1,15 @@
+D:\GodotProject\GodotFramework\Tools\ProcedureScaffolder\bin\Release\net8.0\ProcedureScaffolder.exe
+D:\GodotProject\GodotFramework\Tools\ProcedureScaffolder\bin\Release\net8.0\ProcedureScaffolder.deps.json
+D:\GodotProject\GodotFramework\Tools\ProcedureScaffolder\bin\Release\net8.0\ProcedureScaffolder.runtimeconfig.json
+D:\GodotProject\GodotFramework\Tools\ProcedureScaffolder\bin\Release\net8.0\ProcedureScaffolder.dll
+D:\GodotProject\GodotFramework\Tools\ProcedureScaffolder\bin\Release\net8.0\ProcedureScaffolder.pdb
+D:\GodotProject\GodotFramework\Tools\ProcedureScaffolder\obj\Release\net8.0\ProcedureScaffolder.GeneratedMSBuildEditorConfig.editorconfig
+D:\GodotProject\GodotFramework\Tools\ProcedureScaffolder\obj\Release\net8.0\ProcedureScaffolder.AssemblyInfoInputs.cache
+D:\GodotProject\GodotFramework\Tools\ProcedureScaffolder\obj\Release\net8.0\ProcedureScaffolder.AssemblyInfo.cs
+D:\GodotProject\GodotFramework\Tools\ProcedureScaffolder\obj\Release\net8.0\ProcedureScaffolder.csproj.CoreCompileInputs.cache
+D:\GodotProject\GodotFramework\Tools\ProcedureScaffolder\obj\Release\net8.0\ProcedureScaffolder.sourcelink.json
+D:\GodotProject\GodotFramework\Tools\ProcedureScaffolder\obj\Release\net8.0\ProcedureScaffolder.dll
+D:\GodotProject\GodotFramework\Tools\ProcedureScaffolder\obj\Release\net8.0\refint\ProcedureScaffolder.dll
+D:\GodotProject\GodotFramework\Tools\ProcedureScaffolder\obj\Release\net8.0\ProcedureScaffolder.pdb
+D:\GodotProject\GodotFramework\Tools\ProcedureScaffolder\obj\Release\net8.0\ProcedureScaffolder.genruntimeconfig.cache
+D:\GodotProject\GodotFramework\Tools\ProcedureScaffolder\obj\Release\net8.0\ref\ProcedureScaffolder.dll

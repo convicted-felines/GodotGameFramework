@@ -45,4 +45,19 @@ namespace GameMain
             return true;
         }
     }
+
+    /// <summary>
+    /// Music 枚举（由数据表行自动生成，请勿手动修改）。
+    /// </summary>
+    public enum MusicEnum : int
+    {
+        Unknown = 0,
+
+        music_menu = 1,
+
+        music_background = 2,
+
+        music_about = 3,
+
+    }
 }

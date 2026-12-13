@@ -46,31 +46,31 @@ namespace GodotGameFramework
             };
         }
 
-        protected override long Position
+        protected internal override long Position
         {
             get => m_FileStream.Position;
             set => m_FileStream.Position = value;
         }
 
-        protected override long Length => m_FileStream.Length;
+        protected internal override long Length => m_FileStream.Length;
 
-        protected override void SetLength(long length) => m_FileStream.SetLength(length);
+        protected internal override void SetLength(long length) => m_FileStream.SetLength(length);
 
-        protected override void Seek(long offset, SeekOrigin origin) => m_FileStream.Seek(offset, origin);
+        protected internal override void Seek(long offset, SeekOrigin origin) => m_FileStream.Seek(offset, origin);
 
-        protected override int ReadByte() => m_FileStream.ReadByte();
+        protected internal override int ReadByte() => m_FileStream.ReadByte();
 
-        protected override int Read(byte[] buffer, int startIndex, int length)
+        protected internal override int Read(byte[] buffer, int startIndex, int length)
             => m_FileStream.Read(buffer, startIndex, length);
 
-        protected override void WriteByte(byte value) => m_FileStream.WriteByte(value);
+        protected internal override void WriteByte(byte value) => m_FileStream.WriteByte(value);
 
-        protected override void Write(byte[] buffer, int startIndex, int length)
+        protected internal override void Write(byte[] buffer, int startIndex, int length)
             => m_FileStream.Write(buffer, startIndex, length);
 
-        protected override void Flush() => m_FileStream.Flush();
+        protected internal override void Flush() => m_FileStream.Flush();
 
-        protected override void Close() => m_FileStream.Close();
+        protected internal override void Close() => m_FileStream.Close();
 
         public void Dispose() => m_FileStream.Dispose();
 

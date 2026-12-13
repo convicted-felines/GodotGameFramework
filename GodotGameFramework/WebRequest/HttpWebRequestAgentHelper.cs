@@ -62,8 +62,10 @@ namespace GodotGameFramework
                     response.EnsureSuccessStatusCode();
                     byte[] bytes = await response.Content.ReadAsByteArrayAsync(token);
 
-                    WebRequestAgentHelperComplete?.Invoke(this,
-                        WebRequestAgentHelperCompleteEventArgs.Create(bytes));
+                    // 回调发生在线程池线程，调度到主线程后再通知框架
+                    MainThreadUtility.RunOnMainThread(() =>
+                        WebRequestAgentHelperComplete?.Invoke(this,
+                            WebRequestAgentHelperCompleteEventArgs.Create(bytes)));
                 }
                 catch (OperationCanceledException)
                 {
@@ -71,8 +73,10 @@ namespace GodotGameFramework
                 }
                 catch (Exception ex)
                 {
-                    WebRequestAgentHelperError?.Invoke(this,
-                        WebRequestAgentHelperErrorEventArgs.Create(ex.Message));
+                    string errorMessage = ex.Message;
+                    MainThreadUtility.RunOnMainThread(() =>
+                        WebRequestAgentHelperError?.Invoke(this,
+                            WebRequestAgentHelperErrorEventArgs.Create(errorMessage)));
                 }
             }, token);
         }

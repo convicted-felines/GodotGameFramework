@@ -60,4 +60,16 @@ namespace GameMain
             return true;
         }
     }
+
+    /// <summary>
+    /// UITranslation 枚举（由数据表行自动生成，请勿手动修改）。
+    /// </summary>
+    public enum UITranslationEnum : int
+    {
+        Unknown = 0,
+
+        /// <summary>UI翻译</summary>
+        UI翻译 = 100,
+
+    }
 }

@@ -6,6 +6,7 @@
 //------------------------------------------------------------
 
 using System.Reflection;
+using System.Runtime.CompilerServices;
 using System.Runtime.InteropServices;
 
 // 有关程序集的一般信息由以下控制。更改这些特性值可修改与程序集关联的信息。
@@ -36,3 +37,7 @@ using System.Runtime.InteropServices;
 // [assembly: AssemblyVersion("1.0.*")]
 [assembly: AssemblyVersion("0.0.0.0")]
 [assembly: AssemblyFileVersion("0.0.0.0")]
+
+// 允许 Godot 适配层（Framework 程序集）访问 internal 成员。
+// 注意：csproj 中 GenerateAssemblyInfo=false，csproj 里的 AssemblyAttribute 项不会生效，必须写在这里。
+[assembly: InternalsVisibleTo("Framework")]

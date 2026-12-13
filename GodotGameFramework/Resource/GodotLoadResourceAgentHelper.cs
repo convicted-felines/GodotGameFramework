@@ -100,17 +100,24 @@ namespace GodotGameFramework
                     byte[] bytes = GodotResourceHelper.ReadAllBytes(fullPath);
                     if (bytes == null)
                     {
-                        FireError(LoadResourceStatus.NotExist, $"File not found: {fullPath}");
+                        string notExistMessage = $"File not found: {fullPath}";
+                        // 回调发生在线程池线程，调度到主线程后再通知框架
+                        MainThreadUtility.RunOnMainThread(() => FireError(LoadResourceStatus.NotExist, notExistMessage));
                         return;
                     }
-                    var args = LoadResourceAgentHelperReadBytesCompleteEventArgs.Create(bytes);
-                    LoadResourceAgentHelperReadBytesComplete?.Invoke(this, args);
-                    ReferencePool.Release(args);
-                    m_State = AgentState.Idle;
+
+                    MainThreadUtility.RunOnMainThread(() =>
+                    {
+                        var args = LoadResourceAgentHelperReadBytesCompleteEventArgs.Create(bytes);
+                        LoadResourceAgentHelperReadBytesComplete?.Invoke(this, args);
+                        ReferencePool.Release(args);
+                        m_State = AgentState.Idle;
+                    });
                 }
                 catch (Exception ex)
                 {
-                    FireError(LoadResourceStatus.AssetError, ex.Message);
+                    string errorMessage = ex.Message;
+                    MainThreadUtility.RunOnMainThread(() => FireError(LoadResourceStatus.AssetError, errorMessage));
                 }
             });
         }

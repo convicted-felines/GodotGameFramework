@@ -10,7 +10,11 @@
   </ItemGroup>
 
   <ItemGroup>
+    <!-- GameFramework 通过 ProjectReference 引用，不参与本工程编译 -->
     <Compile Remove="GameFramework\**" />
+    <!-- Tools 为独立命令行工具，拥有自己的 csproj -->
     <Compile Remove="Tools\**" />
+    <!-- 排除 Godot 临时构建目录，避免重复编译生成的程序集信息 -->
+    <Compile Remove=".godot\**" />
   </ItemGroup>
 </Project>

@@ -17,5 +17,10 @@ namespace GodotGameFramework
         {
             GameEntry.RegisterComponent(this);
         }
+
+        public override void _ExitTree()
+        {
+            GameEntry.UnregisterComponent(this);
+        }
     }
 }

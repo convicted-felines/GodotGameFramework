@@ -11,47 +11,29 @@ namespace GameMain
 {
     /// <summary>
     /// 流程：菜单。
-    /// 打开主菜单 UI，等待玩家选择开始游戏后跳转到场景切换流程。
+    /// 打开主菜单 UI，等待玩家选择开始游戏后切换到主流程。
     /// </summary>
-    public class ProcedureMenu : ProcedureBase
+    [ProcedureMeta(1, "菜单流程")]
+    public class ProcedureMenu : ProcedureFlowBase
     {
-        private bool m_StartGame = false;
-
         public override bool UseNativeDialog => false;
 
-        /// <summary>由菜单 UI 调用，触发开始游戏。</summary>
-        public void StartGame()
-        {
-            m_StartGame = true;
-        }
-
-        protected override void OnEnter(IFsm<IProcedureManager> procedureOwner)
+        protected internal override void OnEnter(IFsm<IProcedureManager> procedureOwner)
         {
             base.OnEnter(procedureOwner);
 
-            m_StartGame = false;
+            // 打开上一流程指定需要在进入本流程后打开的界面（如有）
+            OpenUIFromData(procedureOwner);
 
-            // TODO: 打开主菜单 UI
-            // GameEntry.UI.OpenUIForm(UIFormId.MenuForm, this);
-            GameFrameworkLog.Info("ProcedureMenu: entered, waiting for player to start game.");
+            // TODO: 打开主菜单 UI（尚无界面资源，接入后打开 UIFormEnum.主界面）
+            // GameEntry.UI.OpenUIForm(UIFormEnum.主界面, this);
+            GameFrameworkLog.Info("ProcedureMenu: entered.");
         }
 
-        protected override void OnLeave(IFsm<IProcedureManager> procedureOwner, bool isShutdown)
+        /// <summary>由菜单 UI 调用，进入主流程（不切场景）。</summary>
+        public void StartMainGame()
         {
-            // TODO: 关闭主菜单 UI（如未被场景切换自动卸载）
-            base.OnLeave(procedureOwner, isShutdown);
-        }
-
-        protected override void OnUpdate(IFsm<IProcedureManager> procedureOwner, float elapseSeconds, float realElapseSeconds)
-        {
-            base.OnUpdate(procedureOwner, elapseSeconds, realElapseSeconds);
-
-            if (!m_StartGame)
-                return;
-
-            // 设置目标场景 ID 后切换到 ChangeScene 流程
-            // procedureOwner.SetData<GodotGameFramework.VarInt32>("NextSceneId", GameSceneId);
-            ChangeState<ProcedureChangeScene>(procedureOwner);
+            StartGame(ProcedureEnum.主流程);
         }
     }
 }

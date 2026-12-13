@@ -101,29 +101,38 @@ namespace DataTableGenerator
                         break;
 
                     case "generate":
-                        Console.WriteLine("=== Text -> Bytes + Code (named tables) ===");
+                        Console.WriteLine("=== Text -> Bytes + Code ===");
                         if (!string.IsNullOrEmpty(namesArg))
                         {
                             string[] names = namesArg.Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
                             DataTableGeneratorUtility.GenerateDataTables(names);
                         }
-                        else
+                        else if (!string.IsNullOrEmpty(namesFile))
                         {
                             DataTableGeneratorUtility.GenerateDataTablesFromNamesFile(namesFile);
                         }
+                        else
+                        {
+                            // 默认全量：Text 目录下所有不以 _ 开头的表
+                            DataTableGeneratorUtility.GenerateDataTables(DataTableGeneratorUtility.CollectDataTableNames().ToArray());
+                        }
 
+                        // 自动生成运行时预加载清单（DataTableNames.cs），无需手工维护
+                        DataTableGeneratorUtility.WriteDataTableNamesFile(DataTableGeneratorUtility.CollectDataTableNames());
                         Console.WriteLine("Done.");
                         break;
 
                     case "bytes":
                         Console.WriteLine($"Generating bytes files from '{DataTableGeneratorUtility.DataTableTextPath}'...");
                         DataTableGeneratorUtility.GenerateAllDataFiles();
+                        DataTableGeneratorUtility.WriteDataTableNamesFile(DataTableGeneratorUtility.CollectDataTableNames());
                         Console.WriteLine("Done.");
                         break;
 
                     case "code":
                         Console.WriteLine($"Generating code files from '{DataTableGeneratorUtility.DataTableTextPath}'...");
                         DataTableGeneratorUtility.GenerateAllCodeFiles();
+                        DataTableGeneratorUtility.WriteDataTableNamesFile(DataTableGeneratorUtility.CollectDataTableNames());
                         Console.WriteLine("Done.");
                         break;
 
@@ -132,8 +141,16 @@ namespace DataTableGenerator
                         DataTableGeneratorUtility.ExportAllExcelFromFolder();
 
                         Console.WriteLine("=== Step 2: Text -> Bytes + Code ===");
-                        DataTableGeneratorUtility.GenerateDataTablesFromNamesFile(namesFile);
+                        if (!string.IsNullOrEmpty(namesFile))
+                        {
+                            DataTableGeneratorUtility.GenerateDataTablesFromNamesFile(namesFile);
+                        }
+                        else
+                        {
+                            DataTableGeneratorUtility.GenerateDataTables(DataTableGeneratorUtility.CollectDataTableNames().ToArray());
+                        }
 
+                        DataTableGeneratorUtility.WriteDataTableNamesFile(DataTableGeneratorUtility.CollectDataTableNames());
                         Console.WriteLine("=== Done ===");
                         break;
 
@@ -165,16 +182,18 @@ namespace DataTableGenerator
       将单个 Excel 文件所有 Sheet 导出为 TSV
 
   DataTableGenerator generate [--names Scene,Entity,...] [--names-file <file>]
-      将指定名称的 txt 生成 .bytes + C# 代码（Unity 菜单 B）
+      将指定名称的 txt 生成 .bytes + C# 代码（Unity 菜单 B）；
+      不指定时默认全量生成（规则：仅 Excel 中存在同名工作表且不以 _ 开头的表才生成，
+      孤立的 txt 不生成），并自动更新运行时预加载清单 DataTableNames.cs
 
   DataTableGenerator bytes  [--text <dir>] [--bytes <dir>] [--root <dir>]
-      将 text 目录下所有 .txt 生成 .bytes
+      按上述规则将 text 目录下的 .txt 生成 .bytes，并更新 DataTableNames.cs
 
   DataTableGenerator code   [--text <dir>] [--code <dir>] [--namespace <ns>]
-      将 text 目录下所有 .txt 生成 C# IDataRow 代码
+      按上述规则将 text 目录下的 .txt 生成 C# IDataRow 代码（含 XxxEnum），并更新 DataTableNames.cs
 
   DataTableGenerator all    [--root <dir>] [--names-file <file>]
-      一键完成：Excel 目录导出 -> 指定表生成 bytes + 代码
+      一键完成：Excel 目录导出全部工作表（含 _ 前缀）-> 按规则生成 bytes + 代码 + DataTableNames.cs
 
 选项:
   --root <dir>        项目根目录              (默认: 当前目录)

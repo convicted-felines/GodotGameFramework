@@ -8,25 +8,28 @@ using GameFramework.Fsm;
 using GameFramework.Procedure;
 using GameFramework.Scene;
 using GodotGameFramework;
-using System;
 
 namespace GameMain
 {
     /// <summary>
     /// 流程：切换场景。
-    /// 卸载当前所有场景并加载目标场景，完成后根据目标类型跳转到菜单或主游戏流程。
-    /// 通过 IFsm SetData 传入 "NextSceneId"（int）来指定目标场景。
+    /// 卸载当前所有场景并按需加载目标场景，完成后跳转到 NextProcedureId 指定的目标流程。
+    /// 业务入口请使用 ProcedureFlowBase.StartGame / BackToMenu，禁止直接跳转到本流程。
     /// </summary>
     public class ProcedureChangeScene : ProcedureBase
     {
-        public const int MenuSceneId = 1;
+        /// <summary>目标流程编号（ProcedureEnum）的 Fsm 数据键。</summary>
+        public const string NextProcedureIdKey = "NextProcedureId";
 
-        private bool m_ChangeToMenu = false;
+        /// <summary>目标场景资源名（不含路径与扩展名）的 Fsm 数据键；为空表示仅切流程不切场景。</summary>
+        public const string NextSceneNameKey = "NextSceneName";
+
         private bool m_IsChangeSceneComplete = false;
+        private ProcedureEnum m_ProcedureId = ProcedureEnum.Unknown;
 
         public override bool UseNativeDialog => false;
 
-        protected override void OnEnter(IFsm<IProcedureManager> procedureOwner)
+        protected internal override void OnEnter(IFsm<IProcedureManager> procedureOwner)
         {
             base.OnEnter(procedureOwner);
 
@@ -38,35 +41,35 @@ namespace GameMain
 
             // 卸载当前所有已加载场景
             string[] loadedSceneAssetNames = GameEntry.Scene.GetLoadedSceneAssetNames();
-            foreach (string sceneName in loadedSceneAssetNames)
+            foreach (string loadedSceneName in loadedSceneAssetNames)
             {
-                GameEntry.Scene.UnloadScene(sceneName);
+                GameEntry.Scene.UnloadScene(loadedSceneName);
             }
 
-            // 读取目标场景 ID（未设置时默认进入菜单场景）
-            VarInt32 nextSceneIdVar = procedureOwner.GetData<VarInt32>("NextSceneId");
-            int nextSceneId = nextSceneIdVar != null ? nextSceneIdVar.Value : MenuSceneId;
-            m_ChangeToMenu = nextSceneId == MenuSceneId;
+            GameEntry.Base.ResetNormalGameSpeed();
 
-            // TODO: 从数据表中查找场景资源路径，此处先用占位路径
-            string nextSceneAssetName = GetSceneAssetName(nextSceneId);
-            if (string.IsNullOrEmpty(nextSceneAssetName))
+            VarInt32 procedureIdVar = procedureOwner.GetData<VarInt32>(NextProcedureIdKey);
+            VarString sceneNameVar = procedureOwner.GetData<VarString>(NextSceneNameKey);
+
+            m_ProcedureId = procedureIdVar != null ? (ProcedureEnum)procedureIdVar.Value : ProcedureEnum.Unknown;
+            if (m_ProcedureId == ProcedureEnum.Unknown)
             {
-                if (m_ChangeToMenu)
-                {
-                    GameFrameworkLog.Warning("ProcedureChangeScene: no menu scene configured, skip load and enter menu procedure.");
-                    m_IsChangeSceneComplete = true;
-                    return;
-                }
+                GameFrameworkLog.Warning("ProcedureChangeScene: invalid target procedure, fallback to menu procedure.");
+                m_ProcedureId = ProcedureEnum.菜单流程;
+            }
 
-                GameFrameworkLog.Error("ProcedureChangeScene: scene asset name is invalid for id '{0}'.", nextSceneId);
+            string sceneName = sceneNameVar != null ? sceneNameVar.Value : string.Empty;
+            if (string.IsNullOrEmpty(sceneName))
+            {
+                // 仅切流程不切场景
+                m_IsChangeSceneComplete = true;
                 return;
             }
 
-            GameEntry.Scene.LoadScene(nextSceneAssetName, this);
+            GameEntry.Scene.LoadScene(AssetUtility.GetSceneAsset(sceneName), this);
         }
 
-        protected override void OnLeave(IFsm<IProcedureManager> procedureOwner, bool isShutdown)
+        protected internal override void OnLeave(IFsm<IProcedureManager> procedureOwner, bool isShutdown)
         {
             GameEntry.Scene.LoadSceneSuccess -= OnLoadSceneSuccess;
             GameEntry.Scene.LoadSceneFailure -= OnLoadSceneFailure;
@@ -75,30 +78,25 @@ namespace GameMain
             base.OnLeave(procedureOwner, isShutdown);
         }
 
-        protected override void OnUpdate(IFsm<IProcedureManager> procedureOwner, float elapseSeconds, float realElapseSeconds)
+        protected internal override void OnUpdate(IFsm<IProcedureManager> procedureOwner, float elapseSeconds, float realElapseSeconds)
         {
             base.OnUpdate(procedureOwner, elapseSeconds, realElapseSeconds);
 
             if (!m_IsChangeSceneComplete)
+            {
                 return;
+            }
 
-            if (m_ChangeToMenu)
-                ChangeState<ProcedureMenu>(procedureOwner);
-            else
-                ChangeState<ProcedureMain>(procedureOwner);
-        }
-
-        private static string GetSceneAssetName(int sceneId)
-        {
-            DRScene sceneRow = GameEntry.DataTable.GetDataRow<DRScene>(sceneId);
-            return sceneRow?.AssetName ?? string.Empty;
+            ChangeToTargetProcedure(procedureOwner, m_ProcedureId);
         }
 
         private void OnLoadSceneSuccess(object sender, GameFrameworkEventArgs e)
         {
             LoadSceneSuccessEventArgs ne = (LoadSceneSuccessEventArgs)e;
             if (ne.UserData != this)
+            {
                 return;
+            }
 
             GameFrameworkLog.Info("Load scene '{0}' OK ({1:F1}s).", ne.SceneAssetName, ne.Duration);
             m_IsChangeSceneComplete = true;
@@ -108,7 +106,9 @@ namespace GameMain
         {
             LoadSceneFailureEventArgs ne = (LoadSceneFailureEventArgs)e;
             if (ne.UserData != this)
+            {
                 return;
+            }
 
             GameFrameworkLog.Error("Load scene '{0}' failure, error message: '{1}'.", ne.SceneAssetName, ne.ErrorMessage);
         }
@@ -117,7 +117,9 @@ namespace GameMain
         {
             LoadSceneUpdateEventArgs ne = (LoadSceneUpdateEventArgs)e;
             if (ne.UserData != this)
+            {
                 return;
+            }
 
             GameFrameworkLog.Info("Load scene '{0}' update, progress: {1:P0}.", ne.SceneAssetName, ne.Progress);
         }

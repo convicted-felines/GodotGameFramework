@@ -3,8 +3,10 @@
 // Based on UnityGameFramework by Jiang Yin
 //------------------------------------------------------------
 
+using GameFramework;
 using GameFramework.Entity;
 using Godot;
+using System;
 
 namespace GodotGameFramework
 {
@@ -21,6 +23,9 @@ namespace GodotGameFramework
         private IEntityGroup m_EntityGroup;
         private bool m_Available;
         private bool m_Visible;
+        private Node m_EntityNode;
+        private EntityData m_EntityData;
+        private int m_DelayGeneration;
 
         // ── IEntity ──────────────────────────────────────────────────────────
 
@@ -41,7 +46,37 @@ namespace GodotGameFramework
             set
             {
                 m_Visible = value;
-                Visible = value;   // 同步 Godot 可见性
+                // 同步 Godot 可见性到实体实例根节点（PackedScene 实例化根，由 EntityHelper 注入）。
+                // 注意：本类继承自 Node，实体根节点的托管类型未必是 Node3D/CanvasItem
+                // （脚本基类为 Node 时可直接挂在可视节点上），需按原生类型判断。
+                SetNodeVisible(m_EntityNode ?? this, value);
+            }
+        }
+
+        /// <summary>
+        /// 设置实体实例根节点（由 EntityHelper.CreateEntity 在实例化后调用）。
+        /// </summary>
+        internal void SetEntityNode(Node entityNode)
+        {
+            m_EntityNode = entityNode;
+        }
+
+        private static void SetNodeVisible(Node target, bool visible)
+        {
+            switch (target)
+            {
+                case Node3D node3D:
+                    node3D.Visible = visible;
+                    break;
+                case CanvasItem canvasItem:
+                    canvasItem.Visible = visible;
+                    break;
+                default:
+                    // 脚本基类为 Node 但直接挂在可视节点上：托管类型不含 Node3D/CanvasItem，
+                    // 通过原生类名判断后设置原生 visible 属性。
+                    if (target.IsClass("Node3D") || target.IsClass("CanvasItem"))
+                        target.Set("visible", visible);
+                    break;
             }
         }
 
@@ -60,6 +95,7 @@ namespace GodotGameFramework
         void IEntity.OnShow(object userData)
         {
             m_Available = true;
+            m_EntityData = userData as EntityData;
             Visible = true;
             OnShow(userData);
         }
@@ -68,7 +104,10 @@ namespace GodotGameFramework
         {
             Visible = false;
             m_Available = false;
+            // 取消所有未触发的延迟操作（语义对应 Unity 的 StopAllCoroutines）
+            m_DelayGeneration++;
             OnHide(isShutdown, userData);
+            ReleaseData();
         }
 
         void IEntity.OnRecycle()
@@ -100,6 +139,73 @@ namespace GodotGameFramework
         void IEntity.OnDetachFrom(IEntity parentEntity, object userData)
         {
             OnDetachFrom(parentEntity as EntityLogic, userData);
+        }
+
+        // ── 实体数据与延迟操作 ─────────────────────────────────────────────
+
+        /// <summary>实体数据（OnShow 时由 userData 传入，OnHide 时自动回收到引用池）。</summary>
+        public EntityData EntityData => m_EntityData;
+
+        /// <summary>实体类型编号（无实体数据时为 0）。</summary>
+        public int TypeId => m_EntityData == null ? 0 : m_EntityData.TypeId;
+
+        /// <summary>
+        /// 延迟隐藏实体（隐藏后回收到对象池）。对应 Unity 版本的 DelayHide。
+        /// </summary>
+        public virtual void DelayHide(float delay = 0f)
+        {
+            RunDelayed(delay, () => GameEntry.GetComponent<EntityComponent>().HideEntity(this));
+        }
+
+        /// <summary>
+        /// 延迟隐藏实体节点（不回收实体本身）。对应 Unity 版本的 DelaySetActiveFalse。
+        /// </summary>
+        public virtual void DelaySetVisibleFalse(float delay = 0f)
+        {
+            RunDelayed(delay, () => Visible = false);
+        }
+
+        /// <summary>
+        /// 释放实体数据。实体隐藏时自动调用，子类可重写以释放扩展数据。
+        /// </summary>
+        protected internal virtual void ReleaseData()
+        {
+            if (m_EntityData != null)
+            {
+                ReferencePool.Release(m_EntityData);
+                m_EntityData = null;
+            }
+        }
+
+        /// <summary>
+        /// 延迟执行操作。实体被隐藏（OnHide）时自动取消未触发的延迟操作，
+        /// 语义对应 Unity 版本的协程 + StopAllCoroutines。
+        /// </summary>
+        protected void RunDelayed(float delay, Action action)
+        {
+            if (action == null)
+            {
+                return;
+            }
+
+            if (delay <= 0f || !IsInsideTree())
+            {
+                action();
+                return;
+            }
+
+            int generation = m_DelayGeneration;
+            GetTree().CreateTimer(delay).Timeout += () =>
+            {
+                // 代数不匹配说明计时期间实体已被隐藏/回收，取消执行；
+                // 若节点本身已释放，引擎会自动断开信号连接，不会执行到这里。
+                if (generation != m_DelayGeneration)
+                {
+                    return;
+                }
+
+                action();
+            };
         }
 
         // ── 供子类重写的虚方法（对应 Unity EntityLogic）──────────────────────
